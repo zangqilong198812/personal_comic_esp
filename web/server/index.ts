@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { Buffer } from "node:buffer";
 
 interface Env {
+  ASSETS: Fetcher;
   DB: D1Database;
   FILES: R2Bucket;
   AI: Ai;
@@ -293,4 +294,18 @@ app.post("/api/entries/:id/draw", async (c) => {
   }
 });
 app.notFound((c) => c.json({ error: "missing" }, 404));
-export default app;
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    const url = new URL(request.url);
+    if (url.hostname === "oat-journal.zangqilong.workers.dev") {
+      if (!["GET", "HEAD"].includes(request.method))
+        return new Response("Use " + env.ORIGIN, { status: 403 });
+      const dest = new URL(env.ORIGIN);
+      dest.pathname = url.pathname;
+      dest.search = url.search;
+      return Response.redirect(dest.toString(), 302);
+    }
+    if (url.pathname.startsWith("/api/")) return app.fetch(request, env, ctx);
+    return env.ASSETS.fetch(request);
+  },
+} satisfies ExportedHandler<Env>;

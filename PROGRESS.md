@@ -17,7 +17,7 @@
 
 ## Oat 云端试用版
 
-[网站](https://oat-journal.zangqilong.workers.dev) · [源码与配置](web/README.md)
+[网站](https://oat.rethinking.art) · [源码与配置](web/README.md)
 
 - Cloudflare Workers 提供中英文首页、可旋转外壳、邮箱密码登录和私人日历。D1 管理会话与条目，R2 私有保存文件。
 - 已在线验证注册、退出后重新登录、双账号隔离、WAV 上传及回读、文字生图、合成语音转写生图、下载与删除。未使用私人录音。

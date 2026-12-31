@@ -1,6 +1,6 @@
 # Comic Sense 随身录音机
 
-[Oat 线上试用](https://oat-journal.zangqilong.workers.dev) · [Web 开发与部署](web/README.md)
+[Oat 线上试用](https://oat.rethinking.art) · [Web 开发与部署](web/README.md)
 
 可直接通过浏览器记录日记，也可将吊坠录制的 WAV 手动导入云端，确认后生成漫画。详情见 [开发进度、实测结果与外壳设计](PROGRESS.md)。
 

@@ -1,6 +1,6 @@
 # Oat · 漫画日记
 
-[网站](https://oat-journal.zangqilong.workers.dev/) · [注册](https://oat-journal.zangqilong.workers.dev/signup) · [日记](https://oat-journal.zangqilong.workers.dev/journal)
+[网站](https://oat.rethinking.art/) · [注册](https://oat.rethinking.art/signup) · [日记](https://oat.rethinking.art/journal)
 
 前端使用 React、TypeScript、Vite 和 Three.js。Worker 以 Hono 提供 API，通过 Better Auth 和 D1 管理登录会话。D1 保存日记元数据及文字，私有 R2 保存录音和漫画。设备本地控制台与云端账号彼此独立。
 
@@ -28,6 +28,12 @@ npm run dev
 
 wrangler.jsonc 指向本项目的 Cloudflare 资源。新环境要创建独立 D1 和私有 R2，更新绑定、Worker 名和 ORIGIN。生产密钥使用 `npx wrangler secret put BETTER_AUTH_SECRET`，不要在每次部署时轮换。执行 `npx wrangler d1 migrations apply oat-journal-db --remote` 和 `npm run deploy`。
 
-- Google 登录需要 GOOGLE_CLIENT_ID 和 GOOGLE_CLIENT_SECRET。回调地址为 https://oat-journal.zangqilong.workers.dev/api/auth/callback/google 。第三方登录不会自动合并同名邮箱账号。
+- Google 登录需要 GOOGLE_CLIENT_ID 和 GOOGLE_CLIENT_SECRET。回调地址为 https://oat.rethinking.art/api/auth/callback/google 。第三方登录不会自动合并同名邮箱账号。
 - 邮件验证与密码重置需要 RESEND_API_KEY 和 MAIL_FROM（已验证域的发件地址）。每个值通过 `npx wrangler secret put 变量名` 设置。两个值齐备后，邮箱登录将要求验证，已有未验证账号登录时可收到验证信。先在测试环境验证投递。
 - 不开通自动同步或后台任务。仅在用户确认后执行单次 AI 请求。大规模开放前需完善反滥用、删除账号、数据保留和成本告警策略。
+
+## 正式域名
+
+主站使用 `oat.rethinking.art`。旧 Workers 地址的 GET 和 HEAD 请求会保留路径和查询参数跳转。登录会话仅在所属域名生效，换域名后需重新登录。部署到其他账号时也要调整自定义域名和旧地址跳转规则。
+
+首页使用原创海边列车插画。标题字体为 Ma Shan Zheng（[授权文件](public/brush-LICENSE.txt)），由 Google Fonts 按实际标题字符提供子集。修改标题后需补齐对应字形。

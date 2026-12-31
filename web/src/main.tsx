@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   ArrowUpRight,
   ArrowRight,
-  BookOpen,
+  X,
   Mic,
   Globe,
   Move3d,
@@ -50,13 +50,27 @@ function App() {
       <header>
         <div className="wrap top">
           <a className="logo" href="/">
-            ✦ Oat
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <rect
+                x="3"
+                y="4"
+                width="42"
+                height="40"
+                rx="14"
+                fill="currentColor"
+              />
+              <path
+                d="M24 7 Q25 23 41 24 Q25 25 24 41 Q22 25 7 24 Q22 22 24 7"
+                fill="#fff9ec"
+              />
+            </svg>
+            Oat
           </a>
           {route === "/" && (
             <nav>
-              <a href="#story">{t("样刊", "Sample")}</a>
+              <a href="#story">{t("漫画样刊", "Sample diary")}</a>
               <a href="#one">Oat One</a>
-              <a href="#privacy">{t("隐私", "Privacy")}</a>
+              <a href="#privacy">{t("隐私说明", "Privacy")}</a>
             </nav>
           )}
           <div className="row">
@@ -111,6 +125,10 @@ function App() {
 export type T = (a: string, b: string) => string;
 function Landing({ t, en, go }: { t: T; en: boolean; go: string }) {
   const [page, set] = useState(0);
+  const reader = React.useRef<HTMLDialogElement>(null);
+  const position = (n: number) =>
+    (n % 2 ? "100%" : "0%") + " " + (n >= 2 ? "100%" : "0%");
+  const turn = (n: number) => set((p) => (p + n + 4) % 4);
   const lines = [
     t(
       "每天上班前，我都经过街角这家咖啡店。",
@@ -128,83 +146,129 @@ function Landing({ t, en, go }: { t: T; en: boolean; go: string }) {
   ];
   return (
     <main>
-      <section className="wrap hero">
-        <div>
-          <div className="kicker">
-            <i /> {t("声音漫画日记", "AUDIO COMIC DIARY")}　/　VOL. 01
+      <section className="cover">
+        <div className="landscape" />
+        <div className="wrap coverText">
+          <div className="eyebrow">
+            <span className="wave" aria-hidden="true">
+              {[5, 11, 19, 9, 15, 23, 12, 6].map((height, i) => (
+                <i key={i} style={{ height }} />
+              ))}
+            </span>
+            {t("声音漫画日记", "AUDIO COMIC DIARY")}
           </div>
           <h1>
-            {t("把今天，", "Your day,")}
+            {t("把今天", "Your day,")}
             <br />
             {t("画成", "in ")}
-            <em>{t("漫画", "comics")}</em>
-            {t("。", ".")}
+            <em>
+              {t("漫画", "comics")}
+              <svg
+                viewBox="0 0 210 22"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path d="M1 16Q92 -3 207 6Q217 9 202 10Q103 8 4 21Z" />
+              </svg>
+            </em>
           </h1>
           <p>
             {t(
-              "一段录音，几句随笔。把那些舍不得忘的小事，收进只属于你的漫画日记。",
-              "Record a voice note or write a few lines. Turn the little things you want to remember into a private comic diary.",
+              "录下一段声音，或写下几句话。",
+              "Leave a voice note or a few lines.",
+            )}
+            <br />
+            {t(
+              "让 AI 把平凡的一天，画成你的私人漫画。",
+              "Turn the little things into a private comic with AI.",
             )}
           </p>
           <div className="row">
             <a className="cta" href={go}>
-              <Mic size={20} />
+              <Mic size={19} />
               {t("开始记录", "Start a diary")}
             </a>
             <a className="plain" href="#story">
-              <BookOpen size={19} />
-              {t("翻阅样刊", "Read a sample")}
+              {t("读一篇漫画", "Read a story")}
+              <ArrowRight size={17} />
             </a>
           </div>
         </div>
-        <figure>
-          <a href="#story">
-            <img
-              src="/coffee.webp"
-              alt={t(
-                "街角咖啡店的四格漫画",
-                "A four-panel story at the corner café",
-              )}
-            />
-          </a>
-          <figcaption>
-            <b>01 / {t("还是老样子？", "The usual?")}</b>
-            <span>08:17 AM　✦</span>
-          </figcaption>
-        </figure>
       </section>
-      <div className="paper" id="story">
-        <section className="wrap split">
-          <div
-            className="panel"
-            role="img"
-            aria-label={lines[page]}
-            style={{
-              backgroundPosition:
-                (page % 2 ? "100%" : "0%") + " " + (page >= 2 ? "100%" : "0%"),
-            }}
-          />
-          <div>
-            <div className="kicker">SAMPLE DIARY　/　0{page + 1} — 04</div>
-            <h2>{t("还是老样子？", "The usual?")}</h2>
-            <p className="quote">{lines[page]}</p>
-            <div className="row">
-              <button aria-label="Previous" onClick={() => set((page + 3) % 4)}>
+      <section className="wrap comic" id="story">
+        <div className="row between">
+          <div className="serial">
+            01 <span>/</span> {t("漫画样刊", "SAMPLE DIARY")}
+          </div>
+          <span className="stamp">
+            08:17 AM　·　{t("街角咖啡店", "CORNER CAFÉ")}
+          </span>
+        </div>
+        <h2>{t("还是老样子？", "The usual?")}</h2>
+        <div className="strip">
+          {lines.map((line, i) => (
+            <button
+              className="frame"
+              key={i}
+              onClick={() => {
+                set(i);
+                reader.current?.showModal();
+              }}
+            >
+              <span
+                className="scene"
+                style={{ backgroundPosition: position(i) }}
+              />
+              <span className="caption">
+                <i>0{i + 1}</i>
+                {line}
+              </span>
+            </button>
+          ))}
+        </div>
+        <dialog
+          ref={reader}
+          aria-label={t("漫画阅读器", "Comic reader")}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") turn(-1);
+            if (e.key === "ArrowRight") turn(1);
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) reader.current?.close();
+          }}
+        >
+          <div className="read">
+            <div className="row between">
+              <b>Oat　/　0{page + 1} — 04</b>
+              <button
+                aria-label={t("关闭", "Close")}
+                onClick={() => reader.current?.close()}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div
+              className="scene"
+              style={{ backgroundPosition: position(page) }}
+            />
+            <div className="row between">
+              <button aria-label="Previous" onClick={() => turn(-1)}>
                 <ChevronLeft />
               </button>
-              <button aria-label="Next" onClick={() => set((page + 1) % 4)}>
+              <span aria-live="polite">{lines[page]}</span>
+              <button aria-label="Next" onClick={() => turn(1)}>
                 <ChevronRight />
               </button>
             </div>
-            <small>
-              {t(
-                "原创示例 · 实际生成的画风与分格会有变化",
-                "Original sample · Generated art and layouts vary.",
-              )}
-            </small>
           </div>
-        </section>
-      </div>
+        </dialog>
+        <small>
+          {t(
+            "点击画面放大阅读　·　原创样刊，实际生成的画风与分格会有变化",
+            "Select a panel to read · Original sample. Generated art and layouts vary.",
+          )}
+        </small>
+      </section>
       <section className="wrap split hardware" id="one">
         <div>
           <div className="kicker">
@@ -214,7 +278,7 @@ function Landing({ t, en, go }: { t: T; en: boolean; go: string }) {
           <h2>Oat One</h2>
           <p>
             {t(
-              "拖动看看这枚吊坠。它能在自己的热点网页上录下两分钟声音。下载 WAV，切回互联网，再把它放进日记。",
+              "把声音戴在身上。连上吊坠的热点，录下两分钟的日常。下载 WAV，切回互联网，就能把它收进日记。",
               "Drag to explore. Record up to two minutes on the pendant’s Wi-Fi page. Download the WAV, reconnect to the internet, then add it to your diary.",
             )}
           </p>
