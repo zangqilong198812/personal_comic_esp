@@ -1,6 +1,8 @@
 # Comic Sense 随身录音机
 
-项目目标是把日常录音整理成漫画日记。当前版本提供板载网页录音机。详情见 [开发进度、实测结果与外壳设计](PROGRESS.md)。
+[Oat 线上试用](https://oat-journal.zangqilong.workers.dev) · [Web 开发与部署](web/README.md)
+
+可直接通过浏览器记录日记，也可将吊坠录制的 WAV 手动导入云端，确认后生成漫画。详情见 [开发进度、实测结果与外壳设计](PROGRESS.md)。
 
 [淘宝采购清单](shopping.html)（下载后用浏览器打开） · [外壳打印包](housing/Oat-print.zip) · [试装说明](housing/README.md)
 

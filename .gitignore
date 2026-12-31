@@ -9,3 +9,8 @@ src/password.h
 *.wav
 *.bin
 .env*
+
+node_modules/
+dist/
+.wrangler/
+.dev.vars*
