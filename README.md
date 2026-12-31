@@ -2,6 +2,8 @@
 
 项目目标是把日常录音整理成漫画日记。当前版本提供板载网页录音机。详情见 [开发进度、实测结果与外壳设计](PROGRESS.md)。
 
+[淘宝采购清单](shopping.html)（下载后用浏览器打开） · [外壳打印包](housing/Oat-print.zip) · [试装说明](housing/README.md)
+
 <img src="preview.png" width="320" alt="Comic Sense 录音控制页">
 
 ## 使用已刷写的设备
