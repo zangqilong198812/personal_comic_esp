@@ -1,0 +1,11 @@
+.pio/
+backups/
+recordings/
+*.log
+__pycache__/
+src/password.h
+
+.DS_Store
+*.wav
+*.bin
+.env*
