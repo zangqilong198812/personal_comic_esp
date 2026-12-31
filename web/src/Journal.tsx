@@ -1,3 +1,4 @@
+import { Recorder } from "./Recorder";
 import { useState, useEffect, useRef } from "react";
 import {
   ChevronLeft,
@@ -29,7 +30,10 @@ const iso = (d: Date) =>
 const today = () => iso(new Date());
 function Audio({ file }: { file: string | File }) {
   const [url, set] = useState("");
+  const [requested, request] = useState(false);
+  const [failed, fail] = useState(false);
   useEffect(() => {
+    if (typeof file === "string" && !requested) return;
     const ctl = new AbortController();
     let link = "";
     const read = async () => {
@@ -45,12 +49,28 @@ function Audio({ file }: { file: string | File }) {
         set(link);
       }
     };
-    read().catch(() => set(""));
+    read().catch(() => {
+      if (!ctl.signal.aborted) {
+        fail(true);
+        request(false);
+      }
+    });
     return () => {
       ctl.abort();
       if (link) URL.revokeObjectURL(link);
     };
-  }, [file]);
+  }, [file, requested]);
+  if (typeof file === "string" && !url)
+    return (
+      <button
+        className="plain"
+        disabled={requested}
+        onClick={() => request(true)}
+      >
+        <Download size={16} />{" "}
+        {requested ? "…" : failed ? "重试 / Retry" : "载入录音 / Load audio"}
+      </button>
+    );
   return <audio controls src={url || undefined} />;
 }
 export default function Journal({
@@ -222,6 +242,7 @@ export default function Journal({
       <aside>
         <div className="kicker">✦　{t("私人日记", "PRIVATE DIARY")}</div>
         <h2>{name}</h2>
+        <Recorder t={t} />
         <div className="row between">
           <button aria-label="Previous month" onClick={() => shift(-1)}>
             <ChevronLeft />

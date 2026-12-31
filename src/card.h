@@ -12,12 +12,15 @@ struct Files {
   File file;
   char dir[24], temp[48], finalName[48];
   size_t bytes=0;
+  uint32_t stamp=0;
+  bool starred=false;
   bool create() {
-    snprintf(dir,sizeof dir,"/OAT-%08X",unsigned(esp_random()));
+    snprintf(dir,sizeof dir,"/OAT-%08X%08X",unsigned(esp_random()),unsigned(esp_random()));
     return !SD.exists(dir) && SD.mkdir(dir);
   }
   bool open(uint32_t &serial) {
     serial=esp_random();
+    stamp=time(nullptr);
     if(SD.totalBytes()<SD.usedBytes()+1024*1024) {error=FULL;return false;}
     snprintf(temp,sizeof temp,"%s/%06u.part",dir,saved.load()+1);
     snprintf(finalName,sizeof finalName,"%s/%06u.opus",dir,saved.load()+1);
@@ -39,6 +42,8 @@ struct Files {
     check.close();
     if(!ok || !SD.rename(temp,finalName)) return false;
     ++saved;
+    if(!outbox::queue(dir,saved,stamp,starred))outbox::queueError=true;
+    starred=false;
     writing=false;
     return true;
   }
@@ -87,6 +92,14 @@ void process() {
         if(i==wr) {delay(1);continue;}
         auto &f=fifo[i];
         bool voice=vad_process_with_trigger(vad,f.pcm)==VAD_SPEECH;
+        if(outbox::mark.exchange(false)) {
+          files.starred=true;
+          voice=true; // Preserve pre-roll even if the room was quiet.
+          File log=SD.open(String(files.dir)+"/marks.txt",FILE_APPEND);
+          if(log && log.printf("%u ms, segment %06u\n",elapsed.load(),saved.load()+1)>0)
+            ++outbox::bookmarks;
+          log.close();
+        }
         ok=segments.feed(f,voice);
         rd=(i+1)%slots;
         if(!ok) break;
@@ -104,11 +117,17 @@ void process() {
   writing=false;
 }
 void run() {
-  if(!SD.begin(21)) error=MOUNT;
+  xSemaphoreTake(outbox::disk,portMAX_DELAY);
+  outbox::mounted=SD.begin(21);
+  xSemaphoreGive(outbox::disk);
+  if(!outbox::mounted) error=MOUNT;
   else process();
+  xSemaphoreTake(outbox::disk,portMAX_DELAY);
+  outbox::mounted=false;
   SD.end();
   pinMode(LED_BUILTIN,OUTPUT);
   digitalWrite(LED_BUILTIN,HIGH);
+  xSemaphoreGive(outbox::disk);
   peak=0;
 }
 }

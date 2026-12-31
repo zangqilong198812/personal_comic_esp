@@ -3,6 +3,8 @@ set -eu
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 c++ -O2 -std=c++17 -I"$(brew --prefix opus)/include/opus" tests/segments.cpp -L"$(brew --prefix opus)/lib" -lopus -o "$d/test"
+c++ -std=c++17 tests/button.cpp -o "$d/button"
+"$d/button"
 cd "$d"
 ./test
 i=0

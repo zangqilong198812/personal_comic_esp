@@ -30,10 +30,20 @@ wrangler.jsonc 指向本项目的 Cloudflare 资源。新环境要创建独立 D
 
 - Google 登录需要 GOOGLE_CLIENT_ID 和 GOOGLE_CLIENT_SECRET。回调地址为 https://oat.rethinking.art/api/auth/callback/google 。第三方登录不会自动合并同名邮箱账号。
 - 邮件验证与密码重置需要 RESEND_API_KEY 和 MAIL_FROM（已验证域的发件地址）。每个值通过 `npx wrangler secret put 变量名` 设置。两个值齐备后，邮箱登录将要求验证，已有未验证账号登录时可收到验证信。先在测试环境验证投递。
-- 不开通自动同步或后台任务。仅在用户确认后执行单次 AI 请求。大规模开放前需完善反滥用、删除账号、数据保留和成本告警策略。
+- 用户主动绑定后才接收吊坠自动上传。仅在用户确认后执行单次 AI 请求。大规模开放前需完善反滥用、删除账号、数据保留和成本告警策略。
 
 ## 正式域名
 
 主站使用 `oat.rethinking.art`。旧 Workers 地址的 GET 和 HEAD 请求会保留路径和查询参数跳转。登录会话仅在所属域名生效，换域名后需重新登录。部署到其他账号时也要调整自定义域名和旧地址跳转规则。
 
 首页使用原创海边列车插画。标题字体为 Ma Shan Zheng（[授权文件](public/brush-LICENSE.txt)），由 Google Fonts 按实际标题字符提供子集。修改标题后需补齐对应字形。
+
+## 吊坠同步
+
+使用 [设备手册](../docs/device.md) 绑定。将 0002_device.sql 应用到 D1 后再发布。登录用户在 /api/device 创建、轮换和撤销上传密钥。服务端仅存摘要，上传接口 POST /api/ingest 接受 Bearer 密钥和 Ogg Opus 二进制，使用 X-Oat-Clip 片段号去重。每账号最多保留 1000 条设备录音。R2 保持私有，删除日记时留下去重记录。自行部署需同步修改固件 src/radio.h 的 HTTPS 地址。
+
+本地回归测试使用 FFmpeg 生成 1 秒静音。完成本地迁移和 npm run build 后运行下列命令，另开终端在 web 目录执行 `node device-test.mjs`。脚本固定请求本机，不会调用 AI。
+
+```sh
+npx wrangler dev --local --port 8796 --var ORIGIN:http://localhost:8796
+```

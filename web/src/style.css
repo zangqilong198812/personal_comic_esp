@@ -924,3 +924,8 @@ footer h2:lang(zh) {
     display: none;
   }
 }
+
+.recorder {margin: 12px 0 24px; padding:12px 0; border-block:1px solid #88735042;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.recorder summary {cursor:pointer;font-weight:600}
+.recorder input {width:100%;box-sizing:border-box;font-family:monospace;padding:8px}
+.recorder button {padding:6px 10px;margin:6px 5px 0 0;background:#eee6d7;color:#423328;border-radius:10px;font-size:13px}

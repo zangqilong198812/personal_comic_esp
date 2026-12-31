@@ -100,14 +100,134 @@ app.use("/api/*", async (c, next) => {
   c.header("Cache-Control", "private,no-store");
   c.header("X-Content-Type-Options", "nosniff");
   if (c.req.method !== "GET") {
-    if (c.req.header("origin") !== c.env.ORIGIN)
+    if (c.req.path !== "/api/ingest" && c.req.header("origin") !== c.env.ORIGIN)
       return c.json({ error: "origin" }, 403);
-    const key = c.req.header("cf-connecting-ip") || "local";
+    const key =
+      (c.req.path === "/api/ingest" ? "device:" : "") +
+      (c.req.header("cf-connecting-ip") || "local");
     if (!(await c.env.LIMIT.limit({ key })).success)
       return c.json({ error: "limit" }, 429);
   }
   await next();
 });
+async function digest(data: string) {
+  return Buffer.from(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data)),
+  ).toString("hex");
+}
+app.on(["GET", "POST", "DELETE"], "/api/device", async (c) => {
+  const session = await auth(c.env).api.getSession({
+    headers: c.req.raw.headers,
+  });
+  if (!session) return c.json({ error: "login" }, 401);
+  const db = c.env.DB,
+    uid = session.user.id;
+  if (c.req.method === "GET") {
+    const row = await db
+      .prepare("SELECT issued,last_upload FROM recorder WHERE owner=?")
+      .bind(uid)
+      .first();
+    return c.json({ device: row });
+  }
+  if (c.req.method === "DELETE") {
+    await db.prepare("DELETE FROM recorder WHERE owner=?").bind(uid).run();
+    return c.json({ ok: true });
+  }
+  const token = Buffer.from(
+    crypto.getRandomValues(new Uint8Array(32)),
+  ).toString("hex");
+  await db
+    .prepare(
+      "INSERT INTO recorder(owner,digest,issued) VALUES(?,?,?) ON CONFLICT(owner) DO UPDATE SET digest=excluded.digest, issued=excluded.issued,last_upload=NULL",
+    )
+    .bind(uid, await digest(token), Date.now())
+    .run();
+  return c.json({ token }, 201);
+});
+
+// This route accepts upload-only credentials, never browser sessions.
+app.post("/api/ingest", async (c) => {
+  const bearer = c.req.header("authorization") || "";
+  if (!/^Bearer [0-9a-f]{64}$/.test(bearer) || c.req.header("cookie"))
+    return c.json({ error: "device" }, 401);
+  const key = await digest(bearer.slice(7)),
+    db = c.env.DB;
+  const uid = await db
+    .prepare("SELECT owner FROM recorder WHERE digest=?")
+    .bind(key)
+    .first<string>("owner");
+  if (!uid) return c.json({ error: "device" }, 401);
+  const clip = c.req.header("x-oat-clip") || "";
+  const n = Number(c.req.header("content-length"));
+  if (!/^[A-F0-9]{16}-[0-9]{6}$/.test(clip))
+    return c.json({ error: "clip" }, 400);
+  if (!Number.isInteger(n) || n < 100 || n > 700000)
+    return c.json({ error: "size" }, 413);
+  const seen = () =>
+    db
+      .prepare("SELECT 1 FROM receipt WHERE owner=? AND clip=?")
+      .bind(uid, clip)
+      .first();
+  if (await seen()) return c.json({ ok: true });
+  const data = await c.req.arrayBuffer(),
+    bytes = Buffer.from(data);
+  if (
+    data.byteLength !== n ||
+    bytes.toString("ascii", 0, 4) !== "OggS" ||
+    bytes.toString("ascii", 28, 36) !== "OpusHead"
+  )
+    return c.json({ error: "opus" }, 415);
+  const now = Date.now(),
+    stamp = Number(c.req.header("x-oat-time")) * 1000;
+  const timed = stamp >= 1704067200000 && stamp <= now + 300000;
+  const when = timed ? stamp : now;
+  const local = new Date(when + 8 * 3600000).toISOString();
+  const id = crypto.randomUUID(),
+    path = uid + "/" + id;
+  const title =
+    (c.req.header("x-oat-star") === "1" ? "★ " : "") +
+    (timed ? "Oat · " : "Oat · 同步于 ") +
+    local.slice(11, 16) +
+    " / " +
+    clip.slice(-6);
+  await c.env.FILES.put(path, data, {
+    httpMetadata: { contentType: "audio/ogg" },
+  });
+  try {
+    const [insert] = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO entry(id,owner,day,title,note,audio,created)
+        SELECT ?,owner,?,?,'','audio/ogg',? FROM recorder WHERE owner=? AND digest=?
+        AND NOT EXISTS(SELECT 1 FROM receipt WHERE owner=? AND clip=?)
+        AND (SELECT COUNT(*) FROM entry e JOIN receipt r ON r.entry_id=e.id WHERE e.owner=?)<1000`,
+        )
+        .bind(id, local.slice(0, 10), title, when, uid, key, uid, clip, uid),
+      db
+        .prepare(
+          "INSERT INTO receipt(owner,clip,entry_id) SELECT owner,?,id FROM entry WHERE id=?",
+        )
+        .bind(clip, id),
+      db
+        .prepare(
+          "UPDATE recorder SET last_upload=? WHERE digest=? AND EXISTS(SELECT 1 FROM entry WHERE id=?)",
+        )
+        .bind(now, key, id),
+    ]);
+    if (!insert.meta.changes) {
+      await c.env.FILES.delete(path);
+      if (await seen()) return c.json({ ok: true });
+      return c.json({ error: "full_or_revoked" }, 409);
+    }
+  } catch (e) {
+    // An ambiguous D1 response may have committed. Never remove a referenced object.
+    if (!(await db.prepare("SELECT 1 FROM entry WHERE id=?").bind(id).first()))
+      await c.env.FILES.delete(path);
+    throw e;
+  }
+  return c.json({ ok: true }, 201);
+});
+
 app.get("/api/providers", (c) => c.json(providers(c.env)));
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth(c.env).handler(c.req.raw));
 app.use("/api/entries*", async (c, next) => {
@@ -166,7 +286,9 @@ app.post("/api/entries", async (c) => {
     key = uid + "/" + id;
   const db = c.env.DB;
   const count = await db
-    .prepare("SELECT count(*) n FROM entry WHERE owner=?")
+    .prepare(
+      "SELECT count(*) n FROM entry WHERE owner=? AND NOT EXISTS(SELECT 1 FROM receipt WHERE receipt.entry_id=entry.id)",
+    )
     .bind(uid)
     .first<number>("n");
   if ((count || 0) >= 100) return c.json({ error: "full" }, 409);
