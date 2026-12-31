@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="690" viewBox="0 0 1100 690">
+<title>Oat 01 暖白灯接线图</title>
+<desc>USB-C 朝上，主板正面左侧第二脚 D1 接带限流电阻的灯正极，右侧第二脚 GND 接负极。</desc>
+<defs>
+ <radialGradient id="glow"><stop stop-color="#ffca63"/><stop offset="1" stop-color="#ffcb64" stop-opacity="0"/></radialGradient>
+ <g id="row" fill="#d1b681"><rect x="146" y="-10" width="29" height="20" rx="5"/><rect x="423" y="-10" width="29" height="20" rx="5"/></g>
+</defs>
+<rect width="1100" height="690" fill="#f7f4ec"/>
+<g font-family="PingFang SC, sans-serif" fill="#20352f">
+<text x="56" y="58" font-size="19" letter-spacing="3">OAT  /  01     ·     XIAO ESP32-S3 SENSE</text>
+<text x="54" y="116" font-size="39" font-weight="700">暖白状态灯接线图</text>
+<text x="1044" y="113" font-size="22" text-anchor="end">0603   /   3.3 V   /   2700–3000 K</text>
+<path d="M56 146H1044 M56 584H1044" stroke="#cbc9bc"/>
+<rect x="147" y="218" width="304" height="314" rx="24" fill="#22483f"/>
+<rect x="239" y="182" width="120" height="80" rx="10" fill="#bbbfb8"/>
+<rect x="250" y="190" width="98" height="12" rx="6" fill="#465755"/>
+<text x="299" y="238" font-size="19" text-anchor="middle">USB-C</text>
+<use href="#row" y="252"/><use href="#row" y="293"/><use href="#row" y="334"/><use href="#row" y="375"/><use href="#row" y="416"/><use href="#row" y="457"/><use href="#row" y="498"/>
+<g fill="#fff" font-size="21" font-weight="600"><text x="185" y="300">D1</text><text x="363" y="300">GND</text></g>
+<g fill="#afc8bf" font-size="16"><text x="185" y="258">D0</text><text x="389" y="258">5V</text><text x="185" y="340">D2</text><text x="376" y="340">3V3</text></g>
+<rect x="209" y="370" width="180" height="114" rx="9" fill="#c8cfc5"/>
+<g text-anchor="middle"><text x="299" y="423" font-size="26" font-weight="700">XIAO</text><text x="299" y="454" font-size="18">ESP32-S3</text>
+<text x="299" y="559" font-size="19">主板正面 · USB-C 朝上</text></g>
+<g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#c45532" d="M159 293H93Q76 293 76 310V552Q76 573 96 573H128"/>
+<path stroke="#c45532" d="M128 573H544Q567 573 567 550V439Q567 419 587 419H857"/>
+<path stroke="#334866" d="M438 293H857"/>
+</g>
+<circle cx="159" cy="293" r="9" fill="#e57c51" stroke="white" stroke-width="3"/>
+<circle cx="438" cy="293" r="9" fill="#334866" stroke="white" stroke-width="3"/>
+<rect x="624" y="397" width="142" height="44" rx="9" fill="#fee7ce" stroke="#c45532" stroke-width="2"/>
+<text x="695" y="426" text-anchor="middle" font-size="19" fill="#a33d21">自带限流电阻</text>
+<text x="580" y="271" font-size="22" fill="#334866">GND → 负极</text>
+<text x="580" y="382" font-size="22" fill="#ae4525">D1 / GPIO2 → 正极</text>
+<circle cx="913" cy="355" r="128" fill="url(#glow)"/>
+<rect x="857" y="267" width="112" height="178" rx="14" fill="#fffdf3" stroke="#c1b698" stroke-width="3"/>
+<rect x="864" y="277" width="98" height="32" rx="5" fill="#d3d6d1"/>
+<rect x="864" y="403" width="98" height="32" rx="5" fill="#d3d6d1"/>
+<rect x="880" y="324" width="66" height="64" rx="12" fill="#ffd274"/>
+<g text-anchor="middle" font-size="24"><text x="913" y="302">−</text><text x="913" y="428">+</text><text x="913" y="498" font-size="20">预焊线暖白灯</text></g>
+<text x="56" y="628" font-size="22" font-weight="600">断电焊接 · 左右各数第二脚 · 以商家标注的正负极为准</text>
+<text x="56" y="663" font-size="18">仅适用于已串限流电阻的 3.3 V 预焊线灯。裸灯不能直连，勿接 5V 或 3V3 电源脚。</text>
+</g></svg>

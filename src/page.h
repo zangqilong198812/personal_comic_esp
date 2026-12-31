@@ -26,10 +26,13 @@ footer{color:#747b75;font-size:11px}#err{color:#b23414}
 <section>
 <div class="row"><small>MIC 01 / MONO</small><span id="state">等待设备</span></div>
 <div id="time">00:00.0</div><canvas width="800" height="180" id="meter" aria-label="实时音量"></canvas>
-<button disabled id="rec">开始录音</button>
+<button disabled id="rec">录制 WAV</button>
+<button disabled id="sd" style="width:100%;margin-top:10px;background:#c4efb7;color:#202824">启动 SD 语音录音</button>
+<p id="stats"></p>
+<small>SD · Opus · 每段最长 5 分钟。断开热点仍会持续监听，请先征得同意。停止并等待保存后再断电取卡。</small>
 </section>
 <p id="err" role="alert"></p>
-<article><div class="row"><h2>最近录音</h2><span id="size"></span></div>
+<article><div class="row"><h2>最近的 WAV</h2><span id="size"></span></div>
 <div id="clip" hidden><audio controls id="player"></audio><div class="row"><button id="clear">删除</button><a id="save">下载 WAV ↓</a></div></div>
 <p id="hint">单次最长 2 分钟。设备只保留最近一条，断电前请下载。</p>
 </article>
@@ -58,15 +61,23 @@ async function request(path,post=false){
 async function sync(path='status'){
  if(lock){if(path!='status')setTimeout(()=>sync(path),50);return}
  lock=true;clearTimeout(timer)
- if(path!='status')rec.disabled=true
+ if(path!='status')rec.disabled=el('sd').disabled=true
  try{
  const s=await request(path,path!='status')
- busy=!!s.busy;has=!busy&&s.ms>0
+ busy=!!s.busy;has=!busy&&!s.sd&&s.ms>0
  link.textContent='已连接';link.className='ok'
  el('err').textContent=s.error?'麦克风读取异常，请检查扩展板。':''
  el('state').textContent=s.usb?'USB 录音中':busy?'录音中':has?'录音完成':'就绪'
- el('time').textContent=new Date(s.ms).toISOString().slice(14,21)
- rec.textContent=busy?'停止录音':'开始录音';rec.className=busy?'stop':''
+ if(s.sd){
+   el('err').textContent=['','未识别 microSD，请断电检查 FAT32 卡','内存不足','写卡或编码失败，请检查卡内空间','麦克风读取失败','写入跟不上录音，录音已中止','存储空间不足'][s.sdError]
+   el('state').textContent=busy?(s.writing?'正在保存语音':'监听中'):s.sdError?'SD 录音异常':'已停止监听'
+ }
+ el('stats').textContent=s.sd?'本次已保存 '+s.saved+' 段':''
+ el('time').textContent=s.sd?Math.floor(s.ms/3600000)+new Date(s.ms).toISOString().slice(13,19):new Date(s.ms).toISOString().slice(14,21)
+ el('sd').disabled=busy||has
+ el('sd').hidden=busy
+ if(has)el('stats').textContent='启动 SD 前请先下载并删除 WAV。'
+ rec.textContent=busy?'停止录音':'录制 WAV';rec.className=busy?'stop':''
  draw(s.level)
  if(url&&(!has||last!=s.id))reset()
  el('size').textContent=has?(s.ms/1000).toFixed(1)+' 秒':''
@@ -80,10 +91,11 @@ async function sync(path='status'){
  }
  rec.disabled=!!s.usb
  }catch(e){
- rec.disabled=true;link.className='';link.textContent='重连中'
- el('err').textContent='请确认已连接 Comic-Sense。连接中断时，录音最多持续到 2 分钟。'
+ rec.disabled=el('sd').disabled=true;link.className='';link.textContent='重连中'
+ el('err').textContent='请确认已连接 Comic-Sense。断线时 SD 仍可能在录音。'
  }finally{lock=false;timer=setTimeout(()=>sync(),busy?145:1500)}
 }
+el('sd').onclick=()=>{sync('sd/start')}
 rec.onclick=()=>{if((busy||!has||confirm('新录音会覆盖上一条，确定已下载或无需保留？')))sync(busy?'stop':'start')}
 el('clear').onclick=()=>{if(confirm('删除设备上的录音？'))sync('clear')}
 draw(0);sync()

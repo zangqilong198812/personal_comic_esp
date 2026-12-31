@@ -88,14 +88,21 @@ for x in [BX-11.46,BX+11.46]:
  for y in [BY-6.35,BY+6.35]:
   add(P,rr(1.23,2.7,.58,1.4,3.97,x,y))
 # USB-C plug overmold passage rotated from XY profile to YZ
-u=rr(14,7.65,2.4,13,24)
-for v in u.data.vertices:
- x,y,z=v.co;v.co=(z,x+BY,y+5.16)
-u.data.update();cut(F,u)
+def side_port(w,h,r,cy,cz):
+ u=rr(w,h,r,13,24)
+ for v in u.data.vertices:
+  x,y,z=v.co;v.co=(z,x+cy,y+cz)
+ u.data.update();cut(F,u)
+side_port(14,6.6,1.65,BY,5.06)
+# STEP MicroSD v2 bounds in YZ: 4.58..15.76, 9.65..11.30
+side_port(13.4,2.65,.65,10.17,10.475)
 # Microphone grill and aperture for a separate fibre/LED
 MX,MY=1.2,15.6
 for x in [MX-2.5,MX,MX+2.5]:cut(F,cyl(x,MY,.65,11,16))
-cut(F,cyl(0,9.35,.91,11,16))
+# Prewired 0603. Narrow throat supports the package, flared face diffuses light.
+cut(F,rr(2.6,1.5,.25,11.9,13.20,0,BY))
+cut(F,rr(5.6,1.05,.22,12.0,12.86,0,BY))
+cut(F,lathe(0,BY,[(.50,13.05),(.50,13.48),(.91,14.4),(.91,16)]))
 # Export each mesh in assembly coordinates; slicers can place it on the bed.
 parts=[F,A,P,K]
 B.context.preferences.filepaths.save_version=0

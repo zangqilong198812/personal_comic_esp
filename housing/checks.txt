@@ -1,4 +1,4 @@
-01_front [41.  61.5 14.4] 11.702 cm3 True 1 -12
+01_front [41.  61.5 14.4] 11.655 cm3 True 1 -14
 02_rear [41.  56.   8.8] 9.28 cm3 True 1 -6
 03_carrier [36.2  42.4   5.15] 2.736 cm3 True 1 0
 04_key [15.3  15.3   5.08] 0.443 cm3 True 1 2
@@ -8,3 +8,19 @@
 02_rear 03_carrier 0.0 mm3
 02_rear 04_key 0.0 mm3
 03_carrier 04_key 0.0 mm3
+0603 body 01_front 0.0 mm3
+0603 body 02_rear 0.0 mm3
+0603 body 03_carrier 0.0 mm3
+0603 body 04_key 0.0 mm3
+leads 01_front 0.0 mm3
+leads 02_rear 0.0 mm3
+leads 03_carrier 0.0 mm3
+leads 04_key 0.0 mm3
+microSD 01_front 0.0 mm3
+microSD 02_rear 0.0 mm3
+microSD 03_carrier 0.0 mm3
+microSD 04_key 0.0 mm3
+USB plug 01_front 0.0 mm3
+USB plug 02_rear 0.0 mm3
+USB plug 03_carrier 0.0 mm3
+USB plug 04_key 0.0 mm3

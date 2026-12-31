@@ -14,15 +14,23 @@ std::atomic<bool> active{false}, stopping{false}, failed{false};
 std::atomic<uint32_t> used{0}, peak{0};
 SemaphoreHandle_t gate;
 TaskHandle_t worker;
-bool usb;
+bool usb, sdMode;
 uint32_t clip = 0;
 I2SClass mic;
+#include "card.h"
+#include "status_light.h"
 
 void recorder(void *) {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    digitalWrite(LED_BUILTIN, LOW);
+
     mic.setPinsPdmRx(42, 41);
+    if(sdMode) {
+      card::run();
+      active=false;
+      continue;
+    }
+    digitalWrite(LED_BUILTIN, LOW);
     bool ok = mic.begin(I2S_MODE_PDM_RX, rate, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
     char *pcm = (char *)wav + 44;
     uint32_t pos = 0, limit = usb ? rate*20 : capacity;
@@ -61,7 +69,12 @@ void recorder(void *) {
 }
 
 // Call with gate held. Only the worker writes the buffer while active.
-void start(bool serialMode) {
+void start(bool serialMode,bool sd=false) {
+  sdMode=sd;
+  if(sd) {
+    card::elapsed=card::saved=0;
+    card::error=card::OK;
+  }
   usb = serialMode;
   used = 0;
   stopping = failed = false;
@@ -95,12 +108,14 @@ esp_err_t handle(httpd_req_t *r) {
     }
   } else {
     if (path == "/clear" && !active) { used = 0; failed = false; }
+    if (path == "/sd/start" && !active && !used) start(false,true);
     if (path == "/start" && !active) start(false);
     if (path == "/stop" && active && !usb) stopping = true;
     bool running = active;
-    char json[192];
-    snprintf(json,sizeof json,"{\"busy\":%d,\"usb\":%d,\"ms\":%u,\"level\":%u,\"id\":%u,\"error\":%d}",
-      int(running),int(running && usb),unsigned(used/32),unsigned(peak.load()),unsigned(clip),int(failed.load()));
+    char json[288];
+    snprintf(json,sizeof json,"{\"busy\":%d,\"usb\":%d,\"ms\":%u,\"level\":%u,\"id\":%u,\"error\":%d,\"sd\":%d,\"saved\":%u,\"writing\":%d,\"sdError\":%d}",
+      int(running),int(running && usb),sdMode?card::elapsed.load():unsigned(used/32),unsigned(peak.load()),unsigned(clip),int(failed.load()),
+      int(sdMode),card::saved.load(),int(card::writing.load()),card::error.load());
     httpd_resp_set_type(r,"application/json");
     res = httpd_resp_sendstr(r,json);
   }
@@ -113,19 +128,20 @@ void setup() {
   digitalWrite(LED_BUILTIN,HIGH);
   Serial.begin(115200);
   Serial.setTimeout(250);
+  light::begin();
   gate = xSemaphoreCreateMutex();
   wav = (uint8_t *)ps_malloc(capacity+44);
-  if (!wav || !gate || xTaskCreate(recorder,"mic",6144,nullptr,4,&worker)!=pdPASS) return;
+  if (!wav || !gate || xTaskCreatePinnedToCore(recorder,"mic",49152,nullptr,2,&worker,1)!=pdPASS) return;
   WiFi.mode(WIFI_AP);
   if (!WiFi.softAP("Comic-Sense",AP_PASS,6,0,1)) return;
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.lru_purge_enable = true;
   httpd_handle_t server = nullptr;
   if (httpd_start(&server,&cfg)!=ESP_OK) return;
-  for (const char *url : {"/","/status","/clip.wav","/start","/stop","/clear"}) {
+  for (const char *url : {"/","/status","/clip.wav","/start","/sd/start","/stop","/clear"}) {
     httpd_uri_t route = {};
     route.uri = url;
-    route.method = (!strcmp(url,"/clear") || !strcmp(url,"/start") || !strcmp(url,"/stop")) ? HTTP_POST : HTTP_GET;
+    route.method = (!strcmp(url,"/clear") || !strcmp(url,"/sd/start") || !strcmp(url,"/start") || !strcmp(url,"/stop")) ? HTTP_POST : HTTP_GET;
     route.handler = handle;
     httpd_register_uri_handler(server,&route);
   }
@@ -133,10 +149,26 @@ void setup() {
 
 // USB diagnostics use the board's own HTTP server without changing Mac Wi-Fi.
 void loop() {
+  light::update();
   if (Serial.available()) {
     String cmd = Serial.readStringUntil('\n');
     cmd.trim();
+    if (cmd == "LEDTEST") light::test();
     if (cmd == "PING" && worker) Serial.println("SENSE10");
+    if (cmd == "SDCHECK" && worker) {
+      xSemaphoreTake(gate,portMAX_DELAY);
+      if (active) Serial.println("ERR BUSY");
+      else {
+        if (SD.begin(21)) {
+          uint64_t total = SD.totalBytes(), usedBytes = SD.usedBytes();
+          Serial.printf("SD OK total=%llu free=%llu\n",total,total-usedBytes);
+        } else Serial.println("ERR SD_MOUNT");
+        SD.end();
+        pinMode(LED_BUILTIN,OUTPUT);
+        digitalWrite(LED_BUILTIN,HIGH);
+      }
+      xSemaphoreGive(gate);
+    }
     if (cmd == "REC10" && worker) {
       xSemaphoreTake(gate,portMAX_DELAY);
       if (!active && !used) start(true);
@@ -144,11 +176,11 @@ void loop() {
       xSemaphoreGive(gate);
     }
     if (cmd == "INFO") Serial.printf("%s %s clients=%d\n",WiFi.softAPSSID().c_str(), WiFi.softAPIP().toString().c_str(),WiFi.softAPgetStationNum());
-    if (cmd == "/" || cmd == "/status" || cmd == "/clear" || cmd == "/start" || cmd == "/stop" || cmd == "/clip.wav") {
+    if (cmd == "/" || cmd == "/status" || cmd == "/clear" || cmd == "/sd/start" || cmd == "/start" || cmd == "/stop" || cmd == "/clip.wav") {
       HTTPClient h;
       h.begin("http://127.0.0.1"+cmd);
       h.addHeader("X-Sense","1");
-      int code = (cmd=="/clear" || cmd=="/start" || cmd=="/stop") ? h.POST("") : h.GET();
+      int code = (cmd=="/clear" || cmd=="/sd/start" || cmd=="/start" || cmd=="/stop") ? h.POST("") : h.GET();
       Serial.printf("HTTP %d %d\n",code,h.getSize());
       if (code>0) h.writeToStream(&Serial);
       h.end();
